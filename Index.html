@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>17 Bikes — With Back Button</title>
+<style>
+  :root{
+    --dot-size:12px;
+    --thumb-size:44px;
+    --thumb-large:140px;
+    --dot-gap:12px;
+    --transition:240ms cubic-bezier(.2,.9,.25,1);
+    --back-size:44px;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;background:#000;color:#fff;}
+
+  /* scroll area */
+  .scroll-wrap{height:100vh;width:100%;overflow-y:auto;scroll-behavior:smooth;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;}
+  .section{height:100vh;position:relative;scroll-snap-align:start;}
+
+  /* panel: full image visible (contain) */
+  .panel{
+    position:sticky; top:0; height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; user-select:none;
+    transition: box-shadow var(--transition);
+    background-repeat:no-repeat; background-position:center; background-size:contain;
+    background-color:#000; overflow:visible;
+  }
+
+  /* transparent center content */
+  .content{
+    max-width:900px; padding:12px 18px; border-radius:8px;
+    background: transparent; color:#fff; text-align:center;
+    text-shadow: 0 6px 18px rgba(0,0,0,0.8), 0 1px 0 rgba(0,0,0,0.2);
+    pointer-events:none;
+  }
+  .title{font-size:clamp(20px,4vw,28px); font-weight:800; margin:0;}
+  .desc{display:none;}
+
+  /* Bike name badge — left bottom */
+  .name-badge{position:absolute; left:16px; bottom:16px; background: rgba(0,0,0,0.40); color:#fff; padding:8px 12px; border-radius:10px; font-weight:700; font-size:14px; backdrop-filter: blur(4px); box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events:none;}
+
+  /* URL overlay — left-bottom above badge */
+  .url-overlay{
+    position:absolute; left:16px; bottom:72px; transform: translateY(0);
+    min-width:220px; max-width:86%; background: rgba(0,0,0,0.78); color:#fff; padding:10px 12px; border-radius:10px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.6); opacity:0; pointer-events:auto; transition: opacity 200ms ease, transform 200ms cubic-bezier(.2,.9,.25,1);
+    display:flex; gap:10px; align-items:center; z-index:9999; backdrop-filter: blur(6px); flex-wrap:wrap;
+  }
+  .url-overlay.show{ opacity:1; transform: translateY(-6px); }
+  .url-text{ font-size:13px; line-height:1.2; word-break:break-all; opacity:0.95; flex:1 1 160px; }
+  .url-actions{ display:flex; gap:8px; align-items:center; flex:0 0 auto; }
+  .btn{ background: rgba(255,255,255,0.10); color:#fff; border: none; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:700; font-size:13px; }
+  .btn.open{ background: linear-gradient(90deg,#0ea5e9,#7dd3fc); color:#001; }
+  .btn.copy{ background: rgba(255,255,255,0.12); }
+  .btn.close{ background: rgba(255,255,255,0.06); padding:6px 8px; }
+
+  /* tiny "Copied" toast */
+  .toast{ position:fixed; left:50%; bottom:22vh; transform:translateX(-50%); background: rgba(0,0,0,0.72); color:#fff; padding:8px 12px; border-radius:8px; box-shadow:0 12px 30px rgba(0,0,0,0.6); opacity:0; transition: opacity 220ms; z-index:14000; pointer-events:none; }
+  .toast.show{ opacity:1; }
+
+  /* dots + thumbs */
+  .dots{position:fixed; right:18px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:var(--dot-gap); z-index:12000; align-items:center; padding:8px; pointer-events:auto;}
+  .dot-wrap{position:relative; display:flex; align-items:center; justify-content:center;}
+  .dot{width:var(--dot-size); height:var(--dot-size); border-radius:999px; background:rgba(255,255,255,0.22); border:none; padding:0; cursor:pointer; transition:transform var(--transition), background var(--transition); outline:none;}
+  .dot:focus{box-shadow:0 0 0 6px rgba(255,255,255,0.06);}
+  .dot.active{background:#fff; transform:scale(1.25);}
+  .thumb{position:absolute; right:calc(100% + 10px); width:var(--thumb-size); height:var(--thumb-size); border-radius:8px; box-shadow:0 8px 22px rgba(0,0,0,0.55); transform:translateX(6px); opacity:0.98; transition:transform 320ms cubic-bezier(.2,.9,.25,1), opacity var(--transition); pointer-events:none; background-size:cover; background-position:center; display:none;}
+  .dot-wrap:hover .thumb, .dot-wrap:focus-within .thumb{display:block; transform:translateX(0); opacity:1;}
+  .thumb-large{position:absolute; right:calc(100% + 18px); top:50%; transform:translateY(-50%) translateX(6px); width:var(--thumb-large); height:calc(var(--thumb-large) * 0.62); border-radius:10px; box-shadow:0 20px 50px rgba(0,0,0,0.6); background:#000; display:none; overflow:hidden; color:#fff; padding:8px; pointer-events:none; align-items:flex-end; justify-content:flex-start; background-size:contain; background-position:center; background-repeat:no-repeat;}
+  .dot-wrap:hover .thumb-large, .dot-wrap:focus-within .thumb-large{display:flex; transform:translateY(-50%) translateX(0);}
+  .thumb-large .label{font-size:13px; font-weight:700; background:rgba(0,0,0,0.36); padding:6px 8px; border-radius:6px; margin-top:auto; margin-left:6px;}
+
+  /* Back button (left-center) */
+  .back-btn {
+    position: fixed;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--back-size);
+    height: var(--back-size);
+    border-radius: 12px;
+    background: rgba(0,0,0,0.5);
+    color: #fff;
+    border: none;
+    z-index: 13000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    cursor: pointer;
+    transition: transform 180ms, background 180ms;
+  }
+  .back-btn:active { transform: translateY(-50%) scale(0.98); }
+  .back-btn:focus { outline: 3px solid rgba(255,255,255,0.08); }
+
+  .back-icon { font-size: 18px; transform: translateX(-2px); }
+
+  .hint{position:fixed; left:12px; top:12px; z-index:12000; font-size:13px; background:rgba(0,0,0,0.36); padding:8px 10px; border-radius:8px; color:#fff;}
+  .spacer{height:50vh;}
+
+  /* ripple */
+  .ripple{position:absolute;border-radius:999px;pointer-events:none;transform:translate(-50%,-50%) scale(0.1);opacity:0.35;animation:rippleAnim 700ms linear;background:rgba(255,255,255,0.18);z-index:9999;}
+  @keyframes rippleAnim{to{transform:translate(-50%,-50%) scale(6);opacity:0;}}
+
+  @media (max-width:720px){
+    .thumb{display:none !important;}
+    .thumb-large{right:10px; left:auto;}
+    .dots{right:10px;}
+    .content{padding:10px;}
+    .name-badge{left:10px; bottom:12px; padding:6px 10px; font-size:13px;}
+    .url-overlay{left:10px; bottom:68px; min-width:160px;}
+    .back-btn { left: 8px; width:40px; height:40px; border-radius:10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hint">Use Back (or press <strong>b</strong>) to go to previous page/section.</div>
+<button id="backBtn" class="back-btn" aria-label="Go to previous section"><span class="back-icon">←</span></button>
+<nav class="dots" aria-label="Page thumbnails" id="dots" role="navigation"></nav>
+<div class="scroll-wrap" id="scrollWrap"></div>
+<div id="toast" class="toast" role="status" aria-live="polite">Copied to clipboard</div>
+
+<script>
+/* ---------- Image URLs & Names ---------- */
+const IMAGE_URLS = [
+  "https://www.streetbikersworld.com/wp-content/uploads/2025/05/2025-BMW-M-1000-RR.webp",
+  "https://share.google/wPClqCYAKTBB0qQNX",
+  "https://share.google/TLbTgW9nnqfCuzlQ5",
+  "https://share.google/pCmW3J3rwRBqQWAIf",
+  "https://share.google/rblj8HHvuMc9BX4bj",
+  "https://share.google/URvB7TkhPGcSuC5Zh",
+  "https://share.google/jfF62YrVPsgkDObat",
+  "https://share.google/XNrIAyrzfJsQUwtWQ",
+  "https://share.google/JEIvQX783xGR5Uw1v",
+  "https://share.google/PqA7Ti0HQseeOP81X",
+  "https://share.google/IOJB6GTPtyF1PF4Cj",
+  "https://share.google/BdtqUqKs5rrjkdYak",
+  "https://share.google/Xlcb9E98NfnqIFOvN",
+  "https://share.google/HsDeSn3ZYRuUSxqt0",
+  "https://share.google/3yEQhgqMqvQeBdW1f",
+  "https://www.webike.my/my_news/wp-content/uploads/2016/11/161101_49.jpg",
+  "https://share.google/t9uPrqBYFnGniXMNj"
+];
+
+const BIKE_NAMES = [
+  "2025 BMW M 1000 RR",
+  "2025 Aprilia RSV4 Factory",
+  "2025 Honda Fireblade SP",
+  "Aprilia RS457",
+  "Husqvarna Svartpilen 125",
+  "Superbike X",
+  "Aprilia RSV4 Xtrenta",
+  "BMW R nineT",
+  "MV Agusta Brutale 1000RR",
+  "Desert Ride",
+  "Yamaha MT-10",
+  "KTM 1290 Super Duke R",
+  "Kawasaki Vulcan 900",
+  "Kawasaki Ninja ZX-10R",
+  "2025 Ducati Panigale V4 S",
+  "Webike Special (161101_49)",
+  "Extra Bike"
+];
+
+// svg generator
+function svgDataUrlForIndex(i, w=1200, h=760){
+  const hue = ((i+1) * 22) % 360;
+  const color1 = `hsl(${hue} 72% 55%)`;
+  const color2 = `hsl(${(hue+30)%360} 66% 46%)`;
+  const label = BIKE_NAMES[i] || `Box ${i+1}`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>
+    <defs><linearGradient id='g' x1='0' x2='1' y1='0' y2='1'><stop offset='0' stop-color='${color1}'/><stop offset='1' stop-color='${color2}'/></linearGradient></defs>
+    <rect width='100%' height='100%' fill='url(#g)'/>
+    <g fill='rgba(255,255,255,0.95)' font-family='Inter, Arial, sans-serif' font-weight='700' text-anchor='middle'>
+      <text x='50%' y='48%' font-size='38'>${label}</text>
+    </g>
+  </svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+/* ---------- Build UI ---------- */
+const TOTAL = 17;
+const wrap = document.getElementById('scrollWrap');
+const dotsRoot = document.getElementById('dots');
+const toast = document.getElementById('toast');
+
+for(let i=0;i<TOTAL;i++){
+  const sec = document.createElement('section'); sec.className='section'; sec.dataset.index=i;
+  const panel = document.createElement('div'); panel.className='panel'; panel.style.zIndex = 100 + i;
+
+  const raw = (IMAGE_URLS[i] && IMAGE_URLS[i].trim()) ? IMAGE_URLS[i].trim() : "";
+  const imgUrl = raw || svgDataUrlForIndex(i,1600,1000);
+  panel.style.background = `linear-gradient(0deg, rgba(0,0,0,0.06), rgba(0,0,0,0.06)), url("${imgUrl}") center/contain no-repeat`;
+
+  const content = document.createElement('div'); content.className='content';
+  content.innerHTML = `<h2 class="title">${BIKE_NAMES[i] || 'Bike ' + (i+1)}</h2><div class="desc" style="display:none;">${raw || ''}</div>`;
+  panel.appendChild(content);
+
+  const nameBadge = document.createElement('div'); nameBadge.className='name-badge'; nameBadge.textContent = BIKE_NAMES[i] || `Bike ${i+1}`;
+  panel.appendChild(nameBadge);
+
+  // url overlay (left-bottom)
+  const urlOverlay = document.createElement('div'); urlOverlay.className='url-overlay'; urlOverlay.style.display='none';
+  urlOverlay.innerHTML = `
+    <div class="url-text">${raw || 'No URL (placeholder)'}</div>
+    <div class="url-actions">
+      <button class="btn open" title="Open image in new tab">Open</button>
+      <button class="btn copy" title="Copy URL">Copy</button>
+      <button class="btn close" title="Close overlay">Close</button>
+    </div>
+  `;
+  panel.appendChild(urlOverlay);
+
+  sec.appendChild(panel); wrap.appendChild(sec);
+
+  // dots + thumbs
+  const dotWrap = document.createElement('div'); dotWrap.className='dot-wrap'; dotWrap.setAttribute('role','group'); dotWrap.setAttribute('aria-label', `Thumbnail for ${BIKE_NAMES[i]||('Box '+(i+1))}`);
+  const dot = document.createElement('button'); dot.className='dot'; dot.dataset.index=i; dot.setAttribute('aria-label', `Go to ${BIKE_NAMES[i]||('Box '+(i+1))}`);
+  const thumb = document.createElement('div'); thumb.className='thumb'; const thumbUrl = raw || svgDataUrlForIndex(i,400,240); thumb.style.backgroundImage = `url("${thumbUrl}")`;
+  const large = document.createElement('div'); large.className='thumb-large'; const largeUrl = raw || svgDataUrlForIndex(i,1200,760); large.style.backgroundImage = `url("${largeUrl}")`; large.innerHTML = `<div class="label">${BIKE_NAMES[i]||('Box '+(i+1))}</div>`;
+  dot.addEventListener('click', (e)=>{ const idx = parseInt(e.currentTarget.dataset.index,10); document.querySelectorAll('.section')[idx].scrollIntoView({behavior:'smooth'}); e.currentTarget.focus({preventScroll:true}); });
+  dotWrap.appendChild(thumb); dotWrap.appendChild(dot); dotWrap.appendChild(large); dotsRoot.appendChild(dotWrap);
+
+  // Panel click: toggle overlay (sticky until closed)
+  panel.addEventListener('click', (ev)=>{
+    // ripple
+    const r = document.createElement('div'); r.className='ripple'; r.style.left = ev.clientX + 'px'; r.style.top = ev.clientY + 'px'; r.style.width = r.style.height = '18px'; panel.appendChild(r); setTimeout(()=> r.remove(),780);
+    // click pop
+    panel.classList.remove('clicked'); void panel.offsetWidth; panel.classList.add('clicked'); setTimeout(()=> panel.classList.remove('clicked'),420);
+
+    if(urlOverlay.style.display === 'none'){
+      urlOverlay.style.display = 'flex';
+      requestAnimationFrame(()=> urlOverlay.classList.add('show'));
+    } else {
+      urlOverlay.classList.remove('show');
+      setTimeout(()=> urlOverlay.style.display = 'none', 200);
+    }
+  });
+
+  // Buttons inside overlay
+  const openBtn = urlOverlay.querySelector('.btn.open');
+  const copyBtn = urlOverlay.querySelector('.btn.copy');
+  const closeBtn = urlOverlay.querySelector('.btn.close');
+  const urlTextEl = urlOverlay.querySelector('.url-text');
+
+  openBtn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const link = urlTextEl.textContent || '';
+    if(link && link !== 'No URL (placeholder)'){
+      window.open(link, '_blank', 'noopener');
+    } else {
+      alert('No valid URL to open.');
+    }
+  });
+
+  copyBtn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const txt = urlTextEl.textContent || '';
+    if(!txt || txt === 'No URL (placeholder)') { alert('No URL to copy.'); return; }
+    navigator.clipboard?.writeText(txt).then(()=> {
+      toast.classList.add('show'); setTimeout(()=> toast.classList.remove('show'), 1500);
+    }).catch(()=> { alert('Copy failed. URL:\n'+txt); });
+  });
+
+  closeBtn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    urlOverlay.classList.remove('show'); setTimeout(()=> urlOverlay.style.display = 'none', 200);
+  });
+}
+
+// spacer
+const spacer = document.createElement('div'); spacer.className='spacer'; wrap.appendChild(spacer);
+
+// IntersectionObserver to update active dot
+const sections = Array.from(document.querySelectorAll('.section'));
+const dots = Array.from(document.querySelectorAll('.dot'));
+const ioOptions = { root: wrap, rootMargin: '0px', threshold: buildThresholdList() };
+function buildThresholdList(){ const t=[]; for(let i=0;i<=100;i+=2) t.push(i/100); return t; }
+const observer = new IntersectionObserver((entries) => { let best=null; entries.forEach(entry=>{ if(!best||entry.intersectionRatio>best.intersectionRatio) best=entry; }); if(!best) return; const activeIdx = sections.indexOf(best.target); updateActiveDot(activeIdx); }, ioOptions);
+sections.forEach(s=>observer.observe(s));
+function updateActiveDot(index){ dots.forEach((d,i)=>{ if(i===index){ d.classList.add('active'); d.setAttribute('aria-current','true'); } else { d.classList.remove('active'); d.removeAttribute('aria-current'); } }); }
+updateActiveDot(0);
+
+// Back button logic
+const backBtn = document.getElementById('backBtn');
+function getCurrentSectionIndex(){
+  let bestIdx = 0, bestRatio = -1;
+  sections.forEach((s, idx) => {
+    const rect = s.getBoundingClientRect();
+    const visible = Math.max(0, Math.min(window.innerHeight, rect.bottom) - Math.max(0, rect.top));
+    const ratio = visible / window.innerHeight;
+    if (ratio > bestRatio) { bestRatio = ratio; bestIdx = idx; }
+  });
+  return bestIdx;
+}
+function goToIndex(index){
+  index = Math.max(0, Math.min(sections.length - 1, index));
+  sections[index].scrollIntoView({ behavior: 'smooth' });
+}
+backBtn.addEventListener('click', ()=> {
+  const current = getCurrentSectionIndex();
+  if(current > 0) goToIndex(current - 1);
+  else goToIndex(0);
+});
+
+// keyboard shortcut 'b' for back
+document.addEventListener('keydown', (e) => {
+  // ignore when typing in inputs (none here) but safe-guard
+  if (e.key.toLowerCase() === 'b') {
+    e.preventDefault();
+    const current = getCurrentSectionIndex();
+    if(current > 0) goToIndex(current - 1);
+    else goToIndex(0);
+  }
+});
+
+// ensure initial detection
+window.addEventListener('load', ()=>{ wrap.scrollTop = 0; updateActiveDot(0); });
+
+</script>
+</body>
+</html>
