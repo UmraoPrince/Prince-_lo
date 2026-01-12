@@ -1,0 +1,141 @@
+:root{
+  --dot-size:12px;
+  --thumb-size:44px;
+  --thumb-large:140px;
+  --dot-gap:12px;
+  --transition:240ms cubic-bezier(.2,.9,.25,1);
+  --back-size:44px;
+}
+
+html,body{
+  height:100%;
+  margin:0;
+  font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;
+  background:#000;
+  color:#fff;
+}
+
+/* Scroll */
+.scroll-wrap{
+  height:100vh;
+  overflow-y:auto;
+  scroll-snap-type:y mandatory;
+  scroll-behavior:smooth;
+}
+.section{
+  height:100vh;
+  scroll-snap-align:start;
+  position:relative;
+}
+
+/* Panel */
+.panel{
+  position:sticky;
+  top:0;
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:#000 center/contain no-repeat;
+  cursor:pointer;
+}
+
+.content{
+  text-align:center;
+  text-shadow:0 6px 18px rgba(0,0,0,.8);
+}
+
+.title{
+  font-size:clamp(20px,4vw,28px);
+  font-weight:800;
+}
+
+/* Name Badge */
+.name-badge{
+  position:absolute;
+  left:16px;
+  bottom:16px;
+  background:rgba(0,0,0,.4);
+  padding:8px 12px;
+  border-radius:10px;
+  font-weight:700;
+}
+
+/* URL Overlay */
+.url-overlay{
+  position:absolute;
+  left:16px;
+  bottom:72px;
+  background:rgba(0,0,0,.8);
+  padding:10px;
+  border-radius:10px;
+  display:none;
+  gap:8px;
+  z-index:9999;
+}
+.url-overlay.show{display:flex}
+
+/* Buttons */
+.btn{
+  border:none;
+  padding:8px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:700;
+}
+.btn.open{background:#38bdf8}
+.btn.copy{background:#555;color:#fff}
+.btn.close{background:#333;color:#fff}
+
+/* Dots */
+.dots{
+  position:fixed;
+  right:18px;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  z-index:12000;
+}
+.dot{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:rgba(255,255,255,.3);
+  border:none;
+  cursor:pointer;
+}
+.dot.active{
+  background:#fff;
+  transform:scale(1.2);
+}
+
+/* Back Button */
+.back-btn{
+  position:fixed;
+  left:12px;
+  top:50%;
+  transform:translateY(-50%);
+  width:44px;
+  height:44px;
+  border-radius:12px;
+  background:rgba(0,0,0,.5);
+  color:#fff;
+  border:none;
+  cursor:pointer;
+  z-index:13000;
+}
+
+/* Toast */
+.toast{
+  position:fixed;
+  left:50%;
+  bottom:20vh;
+  transform:translateX(-50%);
+  background:rgba(0,0,0,.7);
+  padding:8px 12px;
+  border-radius:8px;
+  opacity:0;
+}
+.toast.show{opacity:1}
